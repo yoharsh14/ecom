@@ -6,6 +6,6 @@ type orderItem struct {
 }
 
 type createOrderParams struct {
-	Customer_id int32       `json:customerId`
-	Items       []orderItem `json:items`
+	Customer_id int32       `json:"customerId"`
+	Items       []orderItem `json:"items"`
 }
