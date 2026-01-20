@@ -9,6 +9,94 @@ import (
 	"context"
 )
 
+const createOrder = `-- name: CreateOrder :one
+INSERT INTO ORDERS (CUSTOMER_ID)
+VALUES ($1) RETURNING id, customer_id, created_at
+`
+
+func (q *Queries) CreateOrder(ctx context.Context, customerID int64) (Order, error) {
+	row := q.db.QueryRow(ctx, createOrder, customerID)
+	var i Order
+	err := row.Scan(&i.ID, &i.CustomerID, &i.CreatedAt)
+	return i, err
+}
+
+const createOrderItem = `-- name: CreateOrderItem :one
+INSERT INTO ORDER_ITEMS (order_id,product_id,quantity,price_cents)
+VALUES ($1,$2,$3,$4) RETURNING id, order_id, product_id, quantity, price_cents
+`
+
+type CreateOrderItemParams struct {
+	OrderID    int64 `json:"order_id"`
+	ProductID  int64 `json:"product_id"`
+	Quantity   int32 `json:"quantity"`
+	PriceCents int32 `json:"price_cents"`
+}
+
+func (q *Queries) CreateOrderItem(ctx context.Context, arg CreateOrderItemParams) (OrderItem, error) {
+	row := q.db.QueryRow(ctx, createOrderItem,
+		arg.OrderID,
+		arg.ProductID,
+		arg.Quantity,
+		arg.PriceCents,
+	)
+	var i OrderItem
+	err := row.Scan(
+		&i.ID,
+		&i.OrderID,
+		&i.ProductID,
+		&i.Quantity,
+		&i.PriceCents,
+	)
+	return i, err
+}
+
+const findByLimitOffset = `-- name: FindByLimitOffset :many
+SELECT id, name, price_in_centers, quantity, created_at FROM Products ORDER BY id LIMIT $1 OFFSET $2
+`
+
+type FindByLimitOffsetParams struct {
+	Limit  int32 `json:"limit"`
+	Offset int32 `json:"offset"`
+}
+
+func (q *Queries) FindByLimitOffset(ctx context.Context, arg FindByLimitOffsetParams) ([]Product, error) {
+	rows, err := q.db.Query(ctx, findByLimitOffset, arg.Limit, arg.Offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Product
+	for rows.Next() {
+		var i Product
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.PriceInCenters,
+			&i.Quantity,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const findByOrderId = `-- name: FindByOrderId :one
+SELECT id, customer_id, created_at FROM ORDERS where id=$1
+`
+
+func (q *Queries) FindByOrderId(ctx context.Context, id int64) (Order, error) {
+	row := q.db.QueryRow(ctx, findByOrderId, id)
+	var i Order
+	err := row.Scan(&i.ID, &i.CustomerID, &i.CreatedAt)
+	return i, err
+}
+
 const findByProductId = `-- name: FindByProductId :one
 SELECT id, name, price_in_centers, quantity, created_at FROM Products where id=$1
 `
@@ -24,6 +112,30 @@ func (q *Queries) FindByProductId(ctx context.Context, id int64) (Product, error
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const listOrders = `-- name: ListOrders :many
+SELECT id, customer_id, created_at FROM ORDERS
+`
+
+func (q *Queries) ListOrders(ctx context.Context) ([]Order, error) {
+	rows, err := q.db.Query(ctx, listOrders)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Order
+	for rows.Next() {
+		var i Order
+		if err := rows.Scan(&i.ID, &i.CustomerID, &i.CreatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listProducts = `-- name: ListProducts :many

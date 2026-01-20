@@ -7,6 +7,9 @@ import (
 
 	"github.com/go-chi/chi/middleware"
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
+	repo "github.com/yoharsh14/ecom/internal/adapters/postgresql/sqlc"
+	"github.com/yoharsh14/ecom/internal/orders"
 	"github.com/yoharsh14/ecom/internal/products"
 )
 
@@ -28,9 +31,15 @@ func (app *application) mount() http.Handler {
 	r.Get("/", func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("all goood"))
 	})
-	productService :=products.NewService()
+	productRepository := repo.New(app.db)
+	productService := products.NewService(productRepository)
 	productHandler := products.NewHandler(productService)
 	r.Get("/products", productHandler.ListProducts)
+
+	orderRepository := repo.New(app.db)
+	orderService := orders.NewService(orderRepository)
+	orderHandler := orders.NewHandler(orderService)
+	r.Post("/order", orderHandler.CreateOrder)
 
 	return r
 }
@@ -50,6 +59,7 @@ func (app *application) run(h http.Handler) error {
 
 type application struct {
 	config config
+	db     *pgx.Conn
 }
 type config struct {
 	addr string
