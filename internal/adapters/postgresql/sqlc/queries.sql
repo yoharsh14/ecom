@@ -20,3 +20,7 @@ VALUES ($1,$2,$3,$4) RETURNING *;
 -- name: CreateOrder :one
 INSERT INTO ORDERS (CUSTOMER_ID)
 VALUES ($1) RETURNING *;
+
+-- name: CreateProduct :one
+INSERT INTO PRODUCTS (name,price_in_centers,quantity,created_at)
+VALUES ($1,$2,$3,$4) RETURNING *;

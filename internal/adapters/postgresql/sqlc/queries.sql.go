@@ -7,6 +7,8 @@ package repo
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const createOrder = `-- name: CreateOrder :one
@@ -47,6 +49,36 @@ func (q *Queries) CreateOrderItem(ctx context.Context, arg CreateOrderItemParams
 		&i.ProductID,
 		&i.Quantity,
 		&i.PriceCents,
+	)
+	return i, err
+}
+
+const createProduct = `-- name: CreateProduct :one
+INSERT INTO PRODUCTS (name,price_in_centers,quantity,created_at)
+VALUES ($1,$2,$3,$4) RETURNING id, name, price_in_centers, quantity, created_at
+`
+
+type CreateProductParams struct {
+	Name           string             `json:"name"`
+	PriceInCenters int32              `json:"price_in_centers"`
+	Quantity       int32              `json:"quantity"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+}
+
+func (q *Queries) CreateProduct(ctx context.Context, arg CreateProductParams) (Product, error) {
+	row := q.db.QueryRow(ctx, createProduct,
+		arg.Name,
+		arg.PriceInCenters,
+		arg.Quantity,
+		arg.CreatedAt,
+	)
+	var i Product
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.PriceInCenters,
+		&i.Quantity,
+		&i.CreatedAt,
 	)
 	return i, err
 }

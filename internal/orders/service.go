@@ -2,8 +2,10 @@ package orders
 
 import (
 	"context"
+	"fmt"
 	"log"
 
+	"github.com/jackc/pgx/v5"
 	repo "github.com/yoharsh14/ecom/internal/adapters/postgresql/sqlc"
 )
 
@@ -13,12 +15,14 @@ type Service interface {
 }
 
 type svc struct {
-	repo repo.Querier
+	repo *repo.Queries
+	db   *pgx.Conn
 }
 
-func NewService(repo repo.Querier) Service {
+func NewService(repo *repo.Queries, db *pgx.Conn) Service {
 	return &svc{
 		repo: repo,
+		db:   db,
 	}
 }
 
@@ -27,17 +31,38 @@ func (s *svc) ListOrders(ctx context.Context) ([]repo.Order, error) {
 }
 
 func (s *svc) PlaceOrder(ctx context.Context, orders createOrderParams) (repo.Order, error) {
-	log.Println("Placing order for customer id", orders.Customer_id)
-	order, err := s.repo.CreateOrder(ctx, int64(orders.Customer_id))
+	log.Println(orders)
+	if orders.CustomerID == 0 {
+		return repo.Order{}, fmt.Errorf("Customer Id is required")
+	}
+	if len(orders.Items) == 0 {
+		return repo.Order{}, fmt.Errorf("at least on item is required")
+	}
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return repo.Order{}, err
+	}
+	defer tx.Rollback(ctx)
+
+	qtx := s.repo.WithTx(tx)
+
+	// create an order
+
+	order, err := qtx.CreateOrder(ctx, int64(orders.CustomerID))
+	if err != nil {
+		return repo.Order{}, err
+	}
+
 	log.Println("Order Id", order.ID)
+	// look for the product if exists
 	for _, item := range orders.Items {
-		product, err := s.repo.FindByProductId(ctx, int64(item.Product_id))
+		product, err := s.repo.FindByProductId(ctx, int64(item.ProductId))
 		if err != nil {
 			log.Println("error", err)
 			return repo.Order{}, err
 		}
 
-		_, errr := s.repo.CreateOrderItem(ctx, repo.CreateOrderItemParams{
+		_, errr := qtx.CreateOrderItem(ctx, repo.CreateOrderItemParams{
 			OrderID:    order.ID,
 			ProductID:  product.ID,
 			Quantity:   int32(item.Quantity),
@@ -50,5 +75,6 @@ func (s *svc) PlaceOrder(ctx context.Context, orders createOrderParams) (repo.Or
 		}
 
 	}
+	tx.Commit(ctx)
 	return order, err
 }

@@ -32,12 +32,13 @@ func (app *application) mount() http.Handler {
 		w.Write([]byte("all goood"))
 	})
 	productRepository := repo.New(app.db)
-	productService := products.NewService(productRepository)
+	productService := products.NewService(productRepository, app.db)
 	productHandler := products.NewHandler(productService)
 	r.Get("/products", productHandler.ListProducts)
+	r.Post("/product", productHandler.AddProduct)
 
 	orderRepository := repo.New(app.db)
-	orderService := orders.NewService(orderRepository)
+	orderService := orders.NewService(orderRepository, app.db)
 	orderHandler := orders.NewHandler(orderService)
 	r.Post("/order", orderHandler.CreateOrder)
 

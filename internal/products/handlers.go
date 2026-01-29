@@ -8,17 +8,22 @@ import (
 	"github.com/yoharsh14/ecom/internal/json"
 )
 
-type handler struct {
+type Handler interface {
+	ListProducts(w http.ResponseWriter, r *http.Request)
+	AddProduct(w http.ResponseWriter, r *http.Request)
+}
+
+type h struct {
 	service Service
 }
 
-func NewHandler(service Service) *handler {
-	return &handler{
+func NewHandler(service Service) Handler {
+	return &h{
 		service: service,
 	}
 }
 
-func (h *handler) ListProducts(w http.ResponseWriter, r *http.Request) {
+func (h *h) ListProducts(w http.ResponseWriter, r *http.Request) {
 	// 1. Call the service -> ListProduct
 	q := r.URL.Query()
 	// name := q.Get("name")
@@ -42,5 +47,24 @@ func (h *handler) ListProducts(w http.ResponseWriter, r *http.Request) {
 		// 2. Return JSON in an HTTP response
 
 		json.Write(w, 200, products)
+	}
+}
+
+func (h *h) AddProduct(w http.ResponseWriter, r *http.Request) {
+	var product productParams
+	log.Println(r.Body)
+
+	if err := json.Read(r, &product); err != nil {
+		log.Println("Error occured in reading product", err)
+		json.Write(w, http.StatusNotAcceptable, err)
+	}
+
+	newProduct, err := h.service.AddProduct(r.Context(), product)
+
+	if err != nil {
+		log.Println("Error has occured", err)
+		json.Write(w, http.StatusInternalServerError, err)
+	} else {
+		json.Write(w, http.StatusCreated, newProduct)
 	}
 }
